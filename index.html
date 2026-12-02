@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Planet Hopper — Space G0185 Core</title>
+  <meta name="description" content="Planet Hopper — 2D HTML5 Canvas gravity-based space platformer across 5 space sectors.">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='22' fill='%2338bdf8'/%3E%3Cellipse cx='32' cy='32' rx='30' ry='9' fill='none' stroke='%23fbbf24' stroke-width='4' transform='rotate(-20 32 32)'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="game-shell">
+    <!-- Top HUD -->
+    <header id="hud" class="hud hidden" aria-label="Game status and controls">
+      <div class="hud-group hud-left">
+        <div class="hud-pill level-pill">
+          <span class="hud-label">LEVEL</span>
+          <span id="hud-level" class="hud-value">1 / 5</span>
+        </div>
+        <div class="hud-pill lives-pill">
+          <span class="hud-label">LIVES</span>
+          <span id="hud-lives" class="hud-value hearts" aria-live="polite">♥♥♥</span>
+        </div>
+        <div class="hud-pill stars-pill">
+          <span class="hud-label">STARS</span>
+          <span id="hud-stars" class="hud-value">★ 0 / 3</span>
+        </div>
+      </div>
+
+      <div class="hud-group hud-center">
+        <div class="hud-pill timer-pill" id="timer-pill">
+          <span class="hud-label">TIME</span>
+          <span id="hud-timer" class="hud-value">01:30</span>
+        </div>
+        <div class="hud-pill score-pill">
+          <span class="hud-label">SCORE</span>
+          <span id="hud-score" class="hud-value">0</span>
+        </div>
+      </div>
+
+      <div class="hud-group hud-right">
+        <button id="btn-sound" class="icon-btn" type="button" title="Toggle Sound" aria-label="Toggle Sound">🔊</button>
+        <button id="btn-restart-hud" class="hud-btn" type="button" title="Restart Level">↻ Restart</button>
+        <button id="btn-pause" class="hud-btn primary" type="button" title="Pause Game">⏸ Pause</button>
+      </div>
+    </header>
+
+    <!-- Main Game Canvas Stage -->
+    <main id="stage-wrap">
+      <canvas id="game-canvas" width="1200" height="720"></canvas>
+
+      <!-- Charge / Power & Gravity Status Strip (subtle overlay bottom-left of canvas) -->
+      <div id="flight-hud" class="flight-hud hidden">
+        <div class="meter-box">
+          <span class="meter-label">JUMP POWER</span>
+          <div class="meter-track"><div id="power-fill" class="meter-fill"></div></div>
+        </div>
+        <div class="meter-box">
+          <span class="meter-label">RCS THRUST</span>
+          <div class="meter-track"><div id="fuel-fill" class="meter-fill rcs"></div></div>
+        </div>
+      </div>
+
+      <!-- Level Banner / Transition Overlay -->
+      <div id="level-banner" class="level-banner hidden" aria-live="polite">
+        <div class="banner-sub" id="banner-sub">SECTOR 01</div>
+        <div class="banner-title" id="banner-title">Gravity Training</div>
+        <div class="banner-objective" id="banner-objective">Reach the destination planet.</div>
+      </div>
+
+      <!-- 1. START / TITLE SCREEN -->
+      <section id="screen-menu" class="overlay-screen active" aria-label="Main Menu">
+        <div class="modal-card title-card">
+          <div class="badge-chip">SPACE G0185 CORE • 2D GRAVITY PLATFORMER</div>
+          <h1 class="game-title">PLANET HOPPER</h1>
+          <p class="game-subtitle">
+            Harness planetary gravity, dodge cosmic hazards, collect stars, and guide your astronaut across five dangerous space sectors.
+          </p>
+
+          <div class="controls-guide">
+            <div class="guide-item">
+              <span class="key-cap">A / D</span> or <span class="key-cap">← / →</span>
+              <span>Walk around planet / RCS steer in space</span>
+            </div>
+            <div class="guide-item">
+              <span class="key-cap">SPACE</span> / <span class="key-cap">W</span> / <span class="key-cap">↑</span>
+              <span>Hold to charge &amp; release to jump</span>
+            </div>
+            <div class="guide-item">
+              <span class="key-cap">MOUSE / TOUCH</span>
+              <span>Drag anywhere on canvas to aim &amp; launch</span>
+            </div>
+          </div>
+
+          <div class="btn-row">
+            <button id="btn-start" class="btn btn-primary btn-lg" type="button">🚀 Start Game</button>
+            <button id="btn-level-select" class="btn btn-secondary btn-lg" type="button">🪐 Select Level</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. LEVEL SELECT SCREEN -->
+      <section id="screen-levels" class="overlay-screen" aria-label="Level Selection">
+        <div class="modal-card levels-card">
+          <div class="modal-header">
+            <h2>Select Mission Sector</h2>
+            <button id="btn-levels-back" class="btn btn-ghost" type="button">← Back</button>
+          </div>
+          <p class="modal-desc">All five sectors are open for launch. Master gravity and earn 3★ in every mission!</p>
+          <div id="levels-grid" class="levels-grid"></div>
+        </div>
+      </section>
+
+      <!-- 3. PAUSE SCREEN -->
+      <section id="screen-pause" class="overlay-screen" aria-label="Game Paused">
+        <div class="modal-card compact-card">
+          <div class="badge-chip">MISSION PAUSED</div>
+          <h2 id="pause-level-name">Level 1 — Gravity Training</h2>
+          <p class="modal-desc" id="pause-objective">Objective: Reach the destination planet.</p>
+          <div class="btn-col">
+            <button id="btn-resume" class="btn btn-primary" type="button">▶ Resume</button>
+            <button id="btn-pause-restart" class="btn btn-secondary" type="button">↻ Restart Level</button>
+            <button id="btn-pause-levels" class="btn btn-ghost" type="button">🪐 Level Select</button>
+            <button id="btn-pause-menu" class="btn btn-ghost" type="button">🏠 Main Menu</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. LEVEL COMPLETE SCREEN -->
+      <section id="screen-complete" class="overlay-screen" aria-label="Level Complete">
+        <div class="modal-card compact-card">
+          <div class="badge-chip success">SECTOR CLEARED</div>
+          <h2 id="complete-title">Gravity Training Complete!</h2>
+          <div class="stars-showcase" id="complete-stars">★ ★ ★</div>
+          <div class="stats-grid">
+            <div class="stat-box">
+              <span class="stat-label">Level Score</span>
+              <span class="stat-value" id="complete-score">0</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Time Bonus</span>
+              <span class="stat-value" id="complete-time-bonus">+0</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Stars Collected</span>
+              <span class="stat-value" id="complete-star-count">0 / 3</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Total Score</span>
+              <span class="stat-value" id="complete-total-score">0</span>
+            </div>
+          </div>
+          <div class="btn-col">
+            <button id="btn-next-level" class="btn btn-primary" type="button">Next Level →</button>
+            <button id="btn-complete-restart" class="btn btn-secondary" type="button">↻ Replay Level</button>
+            <button id="btn-complete-levels" class="btn btn-ghost" type="button">🪐 Level Select</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. GAME OVER SCREEN -->
+      <section id="screen-gameover" class="overlay-screen" aria-label="Game Over">
+        <div class="modal-card compact-card">
+          <div class="badge-chip danger">MISSION FAILED</div>
+          <h2>Game Over</h2>
+          <p class="modal-desc" id="gameover-reason">Your astronaut ran out of lives.</p>
+          <div class="stats-grid two-col">
+            <div class="stat-box">
+              <span class="stat-label">Sector</span>
+              <span class="stat-value" id="gameover-level">Level 1</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Score</span>
+              <span class="stat-value" id="gameover-score">0</span>
+            </div>
+          </div>
+          <div class="btn-col">
+            <button id="btn-gameover-restart" class="btn btn-primary" type="button">↻ Restart Level</button>
+            <button id="btn-gameover-levels" class="btn btn-secondary" type="button">🪐 Level Select</button>
+            <button id="btn-gameover-menu" class="btn btn-ghost" type="button">🏠 Main Menu</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 6. VICTORY SCREEN (AFTER LEVEL 5) -->
+      <section id="screen-victory" class="overlay-screen" aria-label="Victory">
+        <div class="modal-card compact-card victory-card">
+          <div class="badge-chip gold">ALL 5 SECTORS CONQUERED</div>
+          <h2 class="victory-title">🏆 GALACTIC VICTORY!</h2>
+          <p class="modal-desc">
+            Outstanding piloting! You mastered every gravity field, outmaneuvered asteroids and plasma hazards, and reached the Omega Sanctuary!
+          </p>
+          <div class="stats-grid two-col">
+            <div class="stat-box">
+              <span class="stat-label">Final Score</span>
+              <span class="stat-value" id="victory-score">0</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Total Stars</span>
+              <span class="stat-value" id="victory-stars">0 / 23</span>
+            </div>
+          </div>
+          <div class="btn-col">
+            <button id="btn-victory-replay" class="btn btn-primary" type="button">🚀 Play Again (Level 1)</button>
+            <button id="btn-victory-levels" class="btn btn-secondary" type="button">🪐 Level Select</button>
+            <button id="btn-victory-menu" class="btn btn-ghost" type="button">🏠 Main Menu</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Touch / On-screen Action Controls (visible on touch/small screens or toggleable) -->
+    <footer id="touch-controls" class="touch-controls hidden" aria-label="Touch controls">
+      <div class="touch-left">
+        <button id="touch-left" class="touch-btn" type="button" aria-label="Move Left">◀</button>
+        <button id="touch-right" class="touch-btn" type="button" aria-label="Move Right">▶</button>
+      </div>
+      <div class="touch-hint">Tip: You can also drag on space to aim!</div>
+      <div class="touch-right">
+        <button id="touch-jump" class="touch-btn jump-btn" type="button" aria-label="Hold to Charge and Jump">JUMP</button>
+      </div>
+    </footer>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
